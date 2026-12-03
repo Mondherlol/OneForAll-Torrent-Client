@@ -63,8 +63,8 @@
     .catch(() => {});
   const genreSources = $derived(GENRES.find((g) => g.id === genre).sources.filter((x) => x !== "c411" || hasC411));
   // "all" = tous les sites du genre, en parallèle
-  let source = $state(localStorage.getItem("oneforall.source") ?? "all");
-  $effect(() => localStorage.setItem("oneforall.source", source));
+  // Toujours « Partout » à l'ouverture (le site choisi n'est pas retenu d'une fois sur l'autre)
+  let source = $state("all");
   $effect(() => localStorage.setItem("oneforall.genre", genre));
   const curGenre = $derived(GENRES.find((g) => g.id === genre));
   // NXBrew est lent : seulement quand on le choisit
