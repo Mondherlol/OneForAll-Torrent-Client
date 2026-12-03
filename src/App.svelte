@@ -222,7 +222,13 @@
       { label: "Ouvrir le dossier", icon: "folder", run: () => reveal(d.path, d.dir).catch((err) => flash(String(err))) },
       "-",
       { label: "Voir dans Téléchargements", icon: "download", run: () => (view = "downloads") },
+      d.done > 0 && { label: "Supprimer avec le fichier", icon: "trash", danger: true, run: () => dlRemoveCard(d) },
     ]);
+  }
+  async function dlRemoveCard(d) {
+    const ok = await confirmAsk(`Supprimer « ${d.name} » et le fichier ?`, `${fmtSize(Math.max(0, d.done))} seront effacés (corbeille).`, "Supprimer", true);
+    if (!ok) return;
+    downloadAction([d.id], "delete_files").then(refreshDownloads).catch((e) => flash(String(e)));
   }
   const dlActive = $derived(downloads.filter((d) => d.st === "running" || d.st === "queued" || d.st === "paused").length);
   let categories = $state([]);
