@@ -733,7 +733,13 @@ pub async fn romsfun(client: &Client, query: &str) -> Result<Vec<SearchResult>, 
 
 pub fn romsfun_parse(html: &str) -> Vec<SearchResult> {
     let mut out = Vec::new();
-    for card in html.split(r#"<div class="bg-white rounded-xl p-3 flex gap-4"#).skip(1) {
+    // Une carte par jeu : « rf-li » (format actuel) ou l'ancien « bg-white rounded-xl p-3 flex gap-4 »
+    let cards: Vec<&str> = if html.contains(r#"<div class="rf-li "#) {
+        html.split(r#"<div class="rf-li "#).skip(1).collect()
+    } else {
+        html.split(r#"<div class="bg-white rounded-xl p-3 flex gap-4"#).skip(1).collect()
+    };
+    for card in cards {
         let Some(page) = RE_RF_CARD_HREF.captures(card).map(|c| c[1].to_string()) else { continue };
         let Some(title) = RE_H3_A.captures(card).map(|c| strip_tags(&c[1])) else { continue };
         let imgs: Vec<(String, String)> = RE_IMG.captures_iter(card).map(|c| (c[1].to_string(), decode(&c[2]))).collect();
