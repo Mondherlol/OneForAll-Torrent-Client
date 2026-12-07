@@ -111,3 +111,4 @@ export const hostDownload = (url, meta = {}) => invoke("host_download", { url, t
 /** Lien d'hébergeur (1fichier, DataNodes, ouo.io…) : passe par la fenêtre qui fait les clics */
 export const isHostLink = (u) => /^https?:\/\/[^/]*(1fichier\.com|datanodes\.to|ouo\.(io|press)|multiup\.|filekeeper|gofile\.io|buzzheavier|mediafire\.com|pixeldrain)/i.test(u);
 export const emptyRecycleBin = (mount) => invoke("empty_recycle_bin", { mount });
+export const videoDuration = (path) => invoke("video_duration", { path });

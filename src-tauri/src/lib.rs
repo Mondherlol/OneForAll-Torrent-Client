@@ -1095,6 +1095,12 @@ async fn compress_info(path: String) -> Result<CompressInfo, String> {
     Ok(CompressInfo { probe: p, levels })
 }
 
+/// Durée d'un film pour sa carte (null si ffprobe absent ou fichier illisible)
+#[tauri::command]
+async fn video_duration(path: String) -> Option<f64> {
+    tauri::async_runtime::spawn_blocking(move || ytdl::duration(Path::new(&path))).await.ok().flatten()
+}
+
 #[tauri::command]
 fn compress_video(state: State<'_, AppState>, path: String, target: i64) -> String {
     state.direct.add_compress(&path, target)
@@ -2562,6 +2568,7 @@ pub fn run() {
             add_downloads,
             media_info,
             compress_info,
+            video_duration,
             compress_video,
             clip_open,
             clip_proxy,

@@ -123,6 +123,35 @@ pub async fn ytdlp(client: &reqwest::Client, note: &(dyn Fn(String) + Sync)) -> 
     Ok(exe)
 }
 
+/// Dossier de ffprobe s'il est déjà là (sans rien télécharger)
+pub fn ffprobe_dir() -> Option<PathBuf> {
+    let dir = tools_dir();
+    if dir.join("ffprobe.exe").is_file() {
+        return Some(dir);
+    }
+    let mut w = Command::new("where");
+    #[cfg(windows)]
+    w.creation_flags(NO_WINDOW);
+    let out = w.arg("ffprobe").output().ok()?;
+    String::from_utf8_lossy(&out.stdout).lines().filter_map(|l| Path::new(l.trim()).parent().map(Path::to_path_buf)).find(|d| d.join("ffprobe.exe").is_file())
+}
+
+/// Durée (s) d'une vidéo : le fichier, ou la plus grosse vidéo d'un dossier
+pub fn duration(path: &Path) -> Option<f64> {
+    static FF: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    let ff = FF.get_or_init(ffprobe_dir).clone().or_else(ffprobe_dir)?;
+    let file = if path.is_dir() {
+        walkdir::WalkDir::new(path).max_depth(3).into_iter().flatten()
+            .filter(|e| e.file_type().is_file() && e.path().extension().and_then(|x| x.to_str()).is_some_and(|x| matches!(x.to_lowercase().as_str(), "mkv" | "mp4" | "avi" | "m4v" | "mov" | "webm" | "ts" | "m2ts" | "wmv")))
+            .max_by_key(|e| e.metadata().map(|m| m.len()).unwrap_or(0))?
+            .into_path()
+    } else {
+        path.to_path_buf()
+    };
+    let out = command(&ff.join("ffprobe.exe")).args(["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1"]).arg(&file).output().ok()?;
+    String::from_utf8_lossy(&out.stdout).trim().parse::<f64>().ok().filter(|d| *d > 0.0)
+}
+
 /// Dossier contenant ffmpeg.exe et ffprobe.exe
 pub async fn ffmpeg(client: &reqwest::Client, note: &(dyn Fn(String) + Sync)) -> Result<PathBuf, String> {
     let _g = TOOL_LOCK.lock().await;

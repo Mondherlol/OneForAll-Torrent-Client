@@ -2,7 +2,7 @@
   import Icon from "./Icon.svelte";
   import ConsoleBadge from "./ConsoleBadge.svelte";
   import { KIND_LABEL, PLAYABLE, STATUS_LABEL, fmtAgo, fmtEta, fmtSize, fmtSpeed, hueOf, isDone, isPaused, partialLabel, subtitle } from "./model.js";
-  import { arts, wantArt, schedules, wantSchedule, airTime, alignEpisodes } from "./ui.svelte.js";
+  import { arts, wantArt, schedules, wantSchedule, airTime, alignEpisodes, durations, wantDuration, fmtRuntime } from "./ui.svelte.js";
 
   let { group: g, sort, selected = false, onclick, ondblclick, onaction, oncontext } = $props();
 
@@ -35,6 +35,10 @@
     const h = Math.round(d / 3600000);
     return { n: ep.number, when: d < 3600000 ? `${Math.max(1, Math.round(d / 60000))} min` : h < 24 ? `${h} h` : `${Math.round(d / 86400000)} j` };
   });
+  // Film terminé : sa durée, lue dans le fichier
+  const filmPath = $derived(g.kind === "film" && g.items.length === 1 && g.progress >= 1 ? g.items[0].content_path : null);
+  $effect(() => wantDuration(filmPath));
+  const runtime = $derived(filmPath && durations[filmPath] ? fmtRuntime(durations[filmPath]) : null);
   const when = $derived(sort === "completed" ? fmtAgo(g.completion_on) : fmtAgo(g.added_on));
   // Lecture directe : seulement un film (ou un audio) seul. Pour une série, on choisit l'épisode.
 
@@ -143,6 +147,7 @@
     {#if installed}
       <div class="installed-band" title="Installé : {installed.name}"><Icon name="check" size={13} />Installé</div>
     {/if}
+    {#if runtime}<span class="runtime" title="Durée du film"><Icon name="clock" size={11} />{runtime}</span>{/if}
     {#if format}<span class="console"><ConsoleBadge {format} platform={g.items.find((i) => i.platform)?.platform ?? ""} /></span>{/if}
     <div class="bar"><span style="width:{pct}%"></span></div>
   </div>
@@ -324,6 +329,7 @@
     color: #eef0f6;
   }
   .pill { top: 8px; left: 8px; }
+  .runtime { position: absolute; right: 8px; bottom: 12px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; background: rgb(8 10 16 / 0.62); backdrop-filter: blur(8px); color: #eef0f6; }
   .count { top: 8px; right: 8px; transition: opacity 0.15s; }
   .live { bottom: 12px; left: 8px; color: #9fd3ff; }
   .s-seeding .pill { color: #4ade9a; }

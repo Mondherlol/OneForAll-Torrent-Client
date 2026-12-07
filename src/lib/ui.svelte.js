@@ -190,3 +190,41 @@ export function withGameName(g) {
 export function renameGame(g) {
   ui.rename = { key: g.key, title: g.origTitle ?? g.title };
 }
+
+// ---------- durée des films (ffprobe sur le fichier local) ----------
+import { videoDuration } from "./api.js";
+
+// durations[chemin] : undefined = pas demandé, null = inconnue, sinon secondes
+export const durations = $state({});
+const durQueue = [];
+const durPending = new Set();
+let durRunning = 0;
+
+export function wantDuration(path) {
+  if (!path || path in durations || durPending.has(path)) return;
+  durPending.add(path);
+  durQueue.push(path);
+  pumpDur();
+}
+
+function pumpDur() {
+  while (durRunning < 2 && durQueue.length) {
+    const p = durQueue.shift();
+    durRunning++;
+    videoDuration(p)
+      .then((d) => (durations[p] = d ?? null))
+      .catch(() => (durations[p] = null))
+      .finally(() => {
+        durRunning--;
+        durPending.delete(p);
+        pumpDur();
+      });
+  }
+}
+
+/** 8100 → « 2 h 15 », 5400 → « 1 h 30 », 2700 → « 45 min » */
+export function fmtRuntime(s) {
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+}
