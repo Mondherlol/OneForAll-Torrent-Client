@@ -286,6 +286,24 @@ impl Direct {
         self.0.folders.lock().unwrap().0.get("dl").filter(|f| !f.trim().is_empty()).cloned().unwrap_or_else(downloads_dir)
     }
 
+    /// Dossier d'un nouveau téléchargement : celui de son type s'il est connu (jeu d'un site de ROM,
+    /// type choisi à la main), sinon celui de l'onglet DL
+    fn dir_for(&self, d: &Dl) -> String {
+        let kind = if !d.kind.is_empty() {
+            d.kind.as_str()
+        } else if !d.game.is_empty() {
+            "game"
+        } else {
+            ""
+        };
+        let typed = {
+            let f = self.0.folders.lock().unwrap();
+            let kind = if kind == "anime" && !f.1 { "series" } else { kind };
+            f.0.get(kind).filter(|p| !kind.is_empty() && !p.trim().is_empty()).cloned()
+        };
+        typed.unwrap_or_else(|| self.dl_dir())
+    }
+
     /// Compresse une vidéo vers `target` octets : nouvelle ligne « … (compressé).mp4 » à côté de l'originale
     pub fn add_compress(&self, src: &str, target: i64) -> String {
         let p = Path::new(src);
@@ -856,10 +874,11 @@ impl Direct {
         };
         drop(res);
 
-        // Tout ce qui passe par l'onglet DL va dans le même dossier (Réglages → Dossiers → Onglet DL)
-        let dir = {
-            let existing = self.get(id).map(|d| d.dir).unwrap_or_default();
-            if existing.is_empty() { self.dl_dir() } else { existing }
+        // Jeu → dossier Jeux (Réglages → Dossiers) ; le reste → dossier de l'onglet DL
+        let dir = match self.get(id) {
+            Some(d) if !d.dir.is_empty() => d.dir,
+            Some(d) => self.dir_for(&d),
+            None => self.dl_dir(),
         };
         std::fs::create_dir_all(&dir).map_err(|e| Fail::Fatal(format!("Dossier « {dir} » inaccessible : {e}")))?;
         let name = unique_name(Path::new(&dir), &name);
