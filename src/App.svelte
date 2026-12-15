@@ -8,7 +8,7 @@
   import ContextMenu from "./lib/ContextMenu.svelte";
   import Confirm from "./lib/Confirm.svelte";
   import Play from "./lib/Play.svelte";
-  import { emuTakePending } from "./lib/api.js";
+  import { emuTakePending, videoTakePending } from "./lib/api.js";
   import AddTorrent from "./lib/AddTorrent.svelte";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { listen } from "@tauri-apps/api/event";
@@ -16,6 +16,7 @@
   import PickFiles from "./lib/PickFiles.svelte";
   import Downloads from "./lib/Downloads.svelte";
   import Studio from "./lib/Studio.svelte";
+  import Compress from "./lib/Compress.svelte";
   import { getDownloads, emuDetect, downloadAction, dlExtract, romLibrary, romScan, trashPath, readBook, emuFindRoms } from "./lib/api.js";
   import { play as playGame } from "./lib/emu.svelte.js";
   import logo from "./assets/logo.png";
@@ -65,7 +66,7 @@
   import { open as pickFolder } from "@tauri-apps/plugin-dialog";
   import { getCategories, getDisks, getTorrents, openPath, play, reveal, runSetup, setCategory, setLocation, shareTorrents, torrentAction, uninstallProgram } from "./lib/api.js";
   import { KINDS, PLAYABLE, SORTS, STATUS_FILTERS, THEMES, buildGroups, fmtSize, themeOf, fmtSpeed, isActive, isDone, isPaused, sortGroups } from "./lib/model.js";
-  import { confirmAsk, copy, flash, openMenu, openStudio, pickArt, renameGame, ui, withGameName } from "./lib/ui.svelte.js";
+  import { confirmAsk, copy, flash, isVideoPath, openCompress, openMenu, openStudio, pickArt, renameGame, ui, withGameName } from "./lib/ui.svelte.js";
   import ArtPicker from "./lib/ArtPicker.svelte";
   import DiskMap from "./lib/DiskMap.svelte";
   import RenameGame from "./lib/RenameGame.svelte";
@@ -333,6 +334,21 @@
     return () => un?.();
   });
 
+  // Vidéo ouverte depuis l'Explorateur (clic droit « Compresser / Capturer un extrait avec OneForAll »)
+  async function takeVideos() {
+    const last = (await videoTakePending().catch(() => [])).at(-1);
+    if (!last) return;
+    const [mode, path] = last;
+    if (mode === "clip") openStudio(path);
+    else openCompress(path);
+  }
+  $effect(() => {
+    let un;
+    takeVideos();
+    listen("video-open", takeVideos).then((f) => (un = f));
+    return () => un?.();
+  });
+
   // .torrent ouvert depuis l'Explorateur / lien magnet cliqué
   $effect(() => {
     let un;
@@ -350,6 +366,19 @@
         else if (p.type === "leave") dragging = false;
         else if (p.type === "drop") {
           dragging = false;
+          // Vidéo glissée (depuis le bureau…) : la compresser ou en capturer un extrait
+          const video = p.paths.find(isVideoPath);
+          if (video && !ui.studio && !ui.compress && !ui.artPick) {
+            const r = window.devicePixelRatio || 1;
+            ui.menu = {
+              x: (p.position?.x ?? innerWidth * r / 2) / r,
+              y: (p.position?.y ?? innerHeight * r / 2) / r,
+              items: [
+                { label: "Compresser la vidéo…", icon: "layers", run: () => openCompress(video) },
+                { label: "Capturer un extrait…", icon: "scissors", run: () => openStudio(video) },
+              ],
+            };
+          }
           const paths = p.paths.filter((x) => x.toLowerCase().endsWith(".torrent"));
           if (!paths.length) return;
           try {
@@ -1184,6 +1213,9 @@
 <ContextMenu />
 {#if ui.studio}
   <Studio path={ui.studio} onexported={() => ((view = "downloads"), refreshDownloads())} />
+{/if}
+{#if ui.compress}
+  <Compress d={ui.compress} onclose={() => (ui.compress = null)} ondone={() => ((ui.compress = null), (view = "downloads"), refreshDownloads())} />
 {/if}
 {#if ui.roms.length}<Play />{/if}
 {#if ui.artPick}<ArtPicker />{/if}

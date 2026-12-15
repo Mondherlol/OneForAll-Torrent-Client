@@ -70,6 +70,17 @@ pub fn register() {
         set(&format!(r"Software\Classes\.{e}\OpenWithProgids"), "OneForAll.rom", "");
     }
 
+    // Clic droit sur une vidéo : « Compresser avec OneForAll » / « Capturer un extrait avec OneForAll »
+    // (sans toucher à l'appli qui ouvre la vidéo par défaut)
+    for e in ["mp4", "mkv", "webm", "mov", "avi", "m4v", "wmv", "flv", "ts", "m2ts", "mts", "3gp", "mpg", "mpeg"] {
+        let base = format!(r"Software\Classes\SystemFileAssociations\.{e}\shell");
+        for (verb, label, flag) in [("OneForAll.compress", "Compresser avec OneForAll", "--compress"), ("OneForAll.clip", "Capturer un extrait avec OneForAll", "--clip")] {
+            set(&format!(r"{base}\{verb}"), "", label);
+            set(&format!(r"{base}\{verb}"), "Icon", &icon);
+            set(&format!(r"{base}\{verb}\command"), "", &format!("\"{exe}\" {flag} \"%1\""));
+        }
+    }
+
     // Apparaît dans Paramètres > Applications par défaut
     set(r"Software\OneForAll\Capabilities", "ApplicationName", "OneForAll");
     set(r"Software\OneForAll\Capabilities", "ApplicationDescription", "Interface moderne pour vos torrents");

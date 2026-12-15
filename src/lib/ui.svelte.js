@@ -1,4 +1,5 @@
 // État d'interface partagé : menu contextuel, confirmation, notifications, affiches.
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { forgetArtwork, getArtwork } from "./api.js";
 
 export const ui = $state({
@@ -6,6 +7,7 @@ export const ui = $state({
   confirm: null, // { title, text, ok, danger, resolve }
   toast: null,
   studio: null, // chemin de la vidéo ouverte dans le studio d'extraits
+  compress: null, // { path, name } : fenêtre « Compresser la vidéo »
   roms: [], // ROM à lancer (fenêtre « Jouer »)
   diskMap: null, // { mount, used } : fenêtre « Analyser le stockage »
   artPick: null,
@@ -21,6 +23,21 @@ export function openMenu(e, items) {
 /** Studio d'extraits sur une vidéo locale (fichier, ou dossier : sa plus grosse vidéo) */
 export function openStudio(path) {
   ui.studio = path;
+}
+
+/** Fenêtre « Compresser la vidéo » sur n'importe quel fichier vidéo local */
+export function openCompress(path) {
+  ui.compress = { path, name: path.split(/[\\/]/).pop() };
+}
+
+export const VIDEO_EXT = ["mp4", "mkv", "webm", "mov", "avi", "m4v", "wmv", "flv", "ts", "m2ts", "mts", "3gp", "mpg", "mpeg"];
+const VIDEO_RE = new RegExp("\\.(" + VIDEO_EXT.join("|") + ")$", "i");
+export const isVideoPath = (p) => VIDEO_RE.test(p);
+
+/** Choisir une vidéo sur le PC (bureau, clé USB…) */
+export async function pickVideo(title = "Choisir une vidéo") {
+  const p = await openDialog({ title, filters: [{ name: "Vidéos", extensions: VIDEO_EXT }] });
+  return typeof p === "string" ? p : null;
 }
 
 export function confirmAsk(title, text, ok = "Confirmer", danger = false) {

@@ -95,6 +95,8 @@ export const emuPlay = (path, id) => invoke("emu_play", { path, id });
 export const emuSetExe = (id, exe) => invoke("emu_set_exe", { id, exe });
 export const emuRemove = (id) => invoke("emu_remove", { id });
 export const emuTakePending = () => invoke("emu_take_pending");
+/** Vidéos ouvertes depuis l'Explorateur (clic droit) : [[mode, chemin]], mode = "compress" | "clip" */
+export const videoTakePending = () => invoke("video_take_pending");
 export const romVersions = (page) => invoke("rom_versions", { page });
 /** meta : { title, platform, thumb } du jeu (titre, console et jaquette dans l'onglet DL) */
 export const romDownload = (page, meta = {}) => invoke("rom_download", { page, title: meta.title ?? "", platform: meta.platform ?? "", thumb: meta.thumb ?? "" });

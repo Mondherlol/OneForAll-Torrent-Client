@@ -3,11 +3,10 @@
   import { untrack } from "svelte";
   import { open as pickFolder } from "@tauri-apps/plugin-dialog";
   import Icon from "./Icon.svelte";
-  import Compress from "./Compress.svelte";
   import DlOptions from "./DlOptions.svelte";
   import { addDownloads, downloadAction, mediaInfo, moveDownloads, openPath, openUrl, reveal } from "./api.js";
   import { KIND_LABEL, fmtAgo, fmtEta, fmtSize, fmtSpeed } from "./model.js";
-  import { arts, confirmAsk, flash, openMenu, openStudio, pickArt, ui, wantArt } from "./ui.svelte.js";
+  import { arts, confirmAsk, flash, openCompress, openMenu, openStudio, pickArt, pickVideo, ui, wantArt } from "./ui.svelte.js";
   import { dlExtract, dlSetKind, emuDetect, hostDownload, isHostLink, readBook } from "./api.js";
   import ConsoleBadge from "./ConsoleBadge.svelte";
   import { emuById, play } from "./emu.svelte.js";
@@ -107,7 +106,6 @@
     return d.name;
   }
 
-  let compressing = $state(null);
   // ROM téléchargée (.nds, .gba… ou .zip / .7z qui en contient une) → bouton « Jouer »
   const ROMISH = /\.(zip|7z|nds|dsi|gba|gbc?|3ds|cia|cci|cso|chd|pbp|iso|cue|rvz|wbfs|gcz|nsp|xci)$/i;
   let roms = $state({}); // chemin → ROM détectée (null = pas un jeu)
@@ -335,7 +333,7 @@
   }
 
   function onkey(e) {
-    if (ui.confirm || ui.menu || options || compressing || document.querySelector(".modal, .dialog")) return;
+    if (ui.confirm || ui.menu || options || ui.compress || document.querySelector(".modal, .dialog")) return;
     const t = e.target;
     if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
     if (e.ctrlKey && e.key.toLowerCase() === "a") {
@@ -387,7 +385,7 @@
       d.st === "done" && { label: "Ouvrir", icon: "open", run: () => openPath(d.path).catch((err) => flash(String(err))) },
       web(d) && { label: "Ouvrir la vidéo d'origine", icon: "open", run: () => openUrl(d.url).catch((err) => flash(String(err))) },
       isVideoFile(d) && { label: "Capturer un extrait…", icon: "scissors", run: () => openStudio(d.path) },
-      isVideoFile(d) && { label: "Compresser…", icon: "layers", run: () => (compressing = d) },
+      isVideoFile(d) && { label: "Compresser…", icon: "layers", run: () => openCompress(d.path) },
       { label: "Ouvrir le dossier", icon: "folder", run: () => reveal(d.path, d.dir).catch((err) => flash(String(err))) },
       "-",
       (d.st === "running" || d.st === "queued") && { label: "Pause", icon: "pause", run: () => act([d], "pause") },
@@ -401,6 +399,11 @@
       { label: "Retirer de la liste", icon: "close", run: () => remove([d], false) },
       d.done > 0 && { label: "Supprimer avec le fichier", icon: "trash", danger: true, run: () => remove([d], true) },
     ]);
+  }
+
+  async function compressLocal() {
+    const v = await pickVideo("Vidéo à compresser");
+    if (v) openCompress(v);
   }
 
   function statusText(d) {
@@ -426,9 +429,6 @@
   {#if options}
     <DlOptions urls={options.urls} info={options.urls.length === 1 && options.urls[0] === infoFor ? info : null} infoErr={options.urls.length === 1 ? infoErr : ""} onconfirm={confirmOptions} onclose={() => (options = null)} />
   {/if}
-  {#if compressing}
-    <Compress d={compressing} onclose={() => (compressing = null)} ondone={() => ((compressing = null), onrefresh())} />
-  {/if}
   {#if hasSpotify}
     <p class="sp-note"><Icon name="audio" size={13} />Spotify : chaque morceau est retrouvé sur YouTube et téléchargé en MP3 (playlists et albums compris).</p>
   {/if}
@@ -446,6 +446,7 @@
     {:else if pausedAny}
       <button class="sbtn hot" onclick={() => act(downloads.filter((d) => d.st === "paused"), "resume")}><Icon name="play" size={12} />Tout reprendre</button>
     {/if}
+    <button class="sbtn" title="Compresser une vidéo du PC (bureau, clé USB…) — tu peux aussi la glisser sur la fenêtre" onclick={compressLocal}><Icon name="layers" size={12} />Compresser une vidéo…</button>
     {#if counts.done}<button class="sbtn" onclick={clearDone} title="Retire les terminés de la liste (les fichiers restent)"><Icon name="check" size={12} />Vider les terminés</button>{/if}
     <div class="seg vw">
       <button class:on={layout === "list"} title="Vue liste" onclick={() => (layout = "list")}><Icon name="list" size={14} /></button>

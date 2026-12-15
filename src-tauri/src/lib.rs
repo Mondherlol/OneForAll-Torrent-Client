@@ -2302,6 +2302,30 @@ fn emu_take_pending() -> Vec<String> {
     emu::take_pending()
 }
 
+/// Vidéos reçues de l'Explorateur (`--compress <fichier>` / `--clip <fichier>`), en attente de l'interface
+static VIDEO_PENDING: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+#[tauri::command]
+fn video_take_pending() -> Vec<(String, String)> {
+    std::mem::take(&mut *VIDEO_PENDING.lock().unwrap())
+}
+
+fn video_args(args: &[String]) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for w in args.windows(2) {
+        let mode = match w[0].as_str() {
+            "--compress" => "compress",
+            "--clip" => "clip",
+            _ => continue,
+        };
+        let p = w[1].trim_matches('"');
+        if Path::new(p).is_file() {
+            out.push((mode.to_string(), p.to_string()));
+        }
+    }
+    out
+}
+
 /// Ajoute les .torrent / liens magnet reçus au lancement (double-clic sur un fichier, clic sur un lien).
 /// Si qBittorrent démarre encore, on attend qu'il soit prêt (40 s max).
 fn open_from_args(app: tauri::AppHandle, args: Vec<String>) {
@@ -2310,6 +2334,13 @@ fn open_from_args(app: tauri::AppHandle, args: Vec<String>) {
     if !roms.is_empty() && emu::open_or_queue(roms) {
         show_main(&app);
         let _ = app.emit("rom-open", ());
+    }
+    // Clic droit sur une vidéo dans l'Explorateur → « Compresser » / « Capturer un extrait »
+    let videos = video_args(&args);
+    if !videos.is_empty() {
+        VIDEO_PENDING.lock().unwrap().extend(videos);
+        show_main(&app);
+        let _ = app.emit("video-open", ());
     }
     let (magnets, files) = assoc::torrent_args(&args);
     if magnets.is_empty() && files.is_empty() {
@@ -2511,6 +2542,7 @@ pub fn run() {
             emu_set_exe,
             emu_remove,
             emu_take_pending,
+            video_take_pending,
             rom_versions,
             rom_download,
             trends_catalog,
