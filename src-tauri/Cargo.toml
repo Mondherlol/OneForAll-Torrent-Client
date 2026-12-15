@@ -1,6 +1,6 @@
 [package]
 name = "oneforall"
-version = "0.15.9"
+version = "0.15.10"
 description = "Une interface moderne pour qBittorrent"
 edition = "2021"
 
