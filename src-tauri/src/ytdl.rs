@@ -730,6 +730,9 @@ pub fn explain(err: &str) -> (String, bool) {
         ("Aucun format téléchargeable pour ce lien.".into(), true)
     } else if has(&["timed out", "getaddrinfo", "connection", "network", "http error 5", "unable to download", "read timed"]) {
         ("Connexion perdue — nouvel essai automatique".into(), false)
+    } else if has(&["unable to extract", "please report this issue"]) {
+        // Page inattendue (souvent passager, ex. SoundCloud « client id ») ou site modifié, en attente d'une mise à jour de yt-dlp
+        ("Le site n'a pas répondu comme prévu. C'est souvent passager : réessaie dans quelques minutes.".into(), false)
     } else {
         let short: String = err.chars().take(220).collect();
         (short, false)
@@ -760,6 +763,8 @@ mod tests {
         assert!(matches!(parse("OFAS NA"), Line::Other));
         assert!(explain("ERROR: [youtube] x: Private video").1);
         assert!(!explain("Unable to download webpage: timed out").1);
+        let (msg, fatal) = explain("[soundcloud] Unable to extract client id; please report this issue on https://github.com/yt-dlp/yt-dlp/issues");
+        assert!(msg.starts_with("Le site n'a pas répondu") && !fatal);
     }
 }
 
